@@ -1,3 +1,4 @@
+import Deals from "./AdminDeals";
 import { BUSINESS } from "../business.config";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { baseFleet, applyOverrides } from "../data/fleet";
@@ -47,6 +48,7 @@ async function shrink(file) { // phone photo -> max 1000px webp (keeps transpare
 
 /* ---------- icons ---------- */
 const I = (d) => function Icon() { return <svg viewBox="0 0 24 24" aria-hidden="true" className="ad-i" dangerouslySetInnerHTML={{ __html: d }} />; };
+const IBook = I('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 4v13M11 8h5M11 12h5"/>');
 const ICar = I('<path d="M5 16h14M6.5 16l1.4-5.2A2 2 0 0 1 9.8 9.3h4.4a2 2 0 0 1 1.9 1.5L17.5 16"/><rect x="3.5" y="16" width="17" height="3.5" rx="1.4"/><circle cx="7.5" cy="17.8" r=".6"/><circle cx="16.5" cy="17.8" r=".6"/>');
 const IChart = I('<path d="M4.5 19.5h15M7 16v-4.5M12 16V7M17 16v-7"/><path d="m6 8.5 4-3 3.5 2.2L18 4.5"/>');
 const IPlus = I('<path d="M12 5v14M5 12h14"/>');
@@ -411,7 +413,7 @@ function Panel({ tok, out, pwa }) {
   };
   if (!ov) return (<div className="ad-load">{loadErr ? <><p>{loadErr}</p><button type="button" className="ad-btn" onClick={load}>Dobara try karein</button></> : <><span className="ad-spin" /><p>Load ho raha hai…</p></>}</div>);
   const match = (c, v) => !q.trim() || `${v.name} ${v.trim || ""} ${v.color || ""} ${c.title}`.toLowerCase().includes(q.trim().toLowerCase());
-  const tabs = [["home", "Dashboard", IChart], ["activity", "Activity", IPulse], ["orders", "Orders", IBell], ["leads", "Clients", IPeople], ["fleet", "Gaariyan", ICar], ["add", "Add", IPlus], ["posts", "Posts", IPost], ["reviews", "Reviews", IStar], ["offers", "Offers", IPlus], ["me", "Account", IUser]];
+  const tabs = [["home", "Dashboard", IChart], ["activity", "Activity", IPulse], ["orders", "Orders", IBell], ["deals", "Deals", IBook], ["leads", "Clients", IPeople], ["fleet", "Gaariyan", ICar], ["add", "Add", IPlus], ["posts", "Posts", IPost], ["reviews", "Reviews", IStar], ["offers", "Offers", IPlus], ["me", "Account", IUser]];
   return (<>
     <header className="ad-top"><img src={logo} alt="SAAD CAR" width="900" height="284" /><div className="ad-top__r"><ThemeToggle /><span className="ad-pill">Admin</span></div></header>
     <main className="ad-main">
@@ -431,6 +433,7 @@ function Panel({ tok, out, pwa }) {
       {tab === "posts" && <AdminPosts tok={tok} api={api} out={out} />}
       {tab === "reviews" && <AdminReviews tok={tok} api={api} out={out} />}
       {tab === "offers" && <OfferCard tok={tok} />}
+      {tab === "deals" && <Deals tok={tok} api={api} />}
       {tab === "add" && <AddCar key={formKey} tok={tok} cats={cats} onAdd={(item, nc) => { edit((n) => { if (nc) n.cats.push(nc); n.added.push(item); }); setFormKey((k) => k + 1); setTab("fleet"); setMsg("Gaari add ho gayi. Neeche Save dabana na bhoolein."); }} />}
       {tab === "me" && <>
         <section className="ad-card ad-me"><img src={logo} alt="SAAD CAR" width="900" height="284" /><b>SAAD CAR RENTAL SERVICES</b><span>Owner admin</span></section>
@@ -441,7 +444,7 @@ function Panel({ tok, out, pwa }) {
         <p className="ad-ver">Version: {new Date(Number(__BUILD_ID__)).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}<br />Naya update aane par app khud update ho jati hai.</p>
       </>}
     </main>
-    {(dirty || busy) && tab !== "orders" && tab !== "home" && tab !== "leads" && tab !== "posts" && tab !== "reviews" && tab !== "offers" && <div className="ad-save" role="status"><span>Badlaav save nahi hue</span><button type="button" className="ad-btn ad-btn--light" disabled={busy} onClick={save}>{busy ? "Save ho raha hai…" : "Save karein"}</button></div>}
+    {(dirty || busy) && tab !== "orders" && tab !== "home" && tab !== "leads" && tab !== "posts" && tab !== "reviews" && tab !== "offers" && tab !== "deals" && <div className="ad-save" role="status"><span>Badlaav save nahi hue</span><button type="button" className="ad-btn ad-btn--light" disabled={busy} onClick={save}>{busy ? "Save ho raha hai…" : "Save karein"}</button></div>}
     {msg && <div className="ad-toast" role="status">{msg}</div>}
     <nav className="ad-tabs" aria-label="Admin">{tabs.map(([k, t, Ic]) => <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}><span className="ad-ic"><Ic />{k === "orders" && st.unread > 0 && <i className="ad-count">{st.unread > 99 ? "99+" : st.unread}</i>}{k === "leads" && leadN > 0 && tab !== "leads" && <i className="ad-count">{leadN > 99 ? "99+" : leadN}</i>}</span>{t}</button>)}</nav>
   </>);

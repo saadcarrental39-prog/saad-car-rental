@@ -8,6 +8,7 @@ import { leadsAdmin } from "../_lib/leads.js";
 import { hasSb } from "../_lib/sb.js";
 import * as SB from "../_lib/sbstats.js";
 import * as SBL from "../_lib/sbleads.js";
+import { loadDoc, saveDoc, importOrders, clean as cleanDeal, withCalc, sheetCfg, setSheetCfg, sheetPush, sheetRow } from "../_lib/deals.js";
 import { listPosts, getPost, savePost, deletePost, pingIndexNow, SITE } from "../_lib/posts.js";
 const enc = new TextEncoder();
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -103,6 +104,46 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (typeof b.action === "string" && b.action.startsWith("lead")) {   // customers / leads typed into the website forms (Clients tab)
     if (!env.DB && !hasSb(env)) return json({ error: "no_db" }, 503);
     try { const r = await (hasSb(env) ? SBL.leadsAdmin(env, b) : leadsAdmin(env.DB, b)); return json(r, r.status || 200); } catch (e) { return json({ error: "leads_failed", detail: String((e && e.message) || e).slice(0, 160) }, 500); }
+  }
+  if (b.action === "offer_get") { try { return json({ data: JSON.parse((await kv.get("site:offer")) || "{}") }); } catch { return json({ data: {} }); } }
+  if (b.action === "offer_set") {                                     // special offer on/off + amount + end date (Offers tab)
+    const amount = Math.round(Number(b.amountOff)), endsOn = String(b.endsOn || "").trim();
+    if (!(amount >= 0 && amount <= 1000000)) return json({ error: "bad_amount" }, 400);
+    if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return json({ error: "bad_date" }, 400);
+    const data = { active: !!b.active, amountOff: amount, endsOn: endsOn || null, ts: Date.now() };
+    await kv.put("site:offer", JSON.stringify(data)); return json({ ok: true, data });
+  }
+  // ---- Deals (bookings manager): list, save, delete, Google Sheet connection ----
+  if (b.action === "deals_load") {
+    const doc = await loadDoc(kv); if (await importOrders(kv, doc)) await saveDoc(kv, doc);
+    const c = await sheetCfg(env, kv);
+    return json({ deals: doc.deals.map(withCalc), sheet: { connected: !!c.url, url: c.url, token: c.token ? "set" : "", link: c.link } });
+  }
+  if (b.action === "deal_save") {
+    const doc = await loadDoc(kv), raw = b.deal || {}, i = doc.deals.findIndex((x) => x.id === raw.id);
+    let d;
+    if (i >= 0) { d = cleanDeal(raw, doc.deals[i]); doc.deals[i] = d; }
+    else { const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; d = cleanDeal({ ...raw, id, src: "manual" }, {}); d.id = id; doc.seq = (doc.seq || 0) + 1; d.no = `SCR-${String(doc.seq).padStart(4, "0")}`; doc.deals.push(d); }
+    if (!d.name && !d.phone) return json({ error: "need_name_or_phone" }, 400);
+    await saveDoc(kv, doc);
+    const sheet = await sheetPush(env, kv, "upsert", { rows: [sheetRow(d)] });
+    return json({ deal: withCalc(d), sheet });
+  }
+  if (b.action === "deal_delete") {
+    const id = s(b.id, 40), doc = await loadDoc(kv);
+    doc.deals = doc.deals.filter((x) => x.id !== id); doc.removed.push(id); await saveDoc(kv, doc);
+    return json({ ok: true, sheet: await sheetPush(env, kv, "delete", { ids: [id] }) });
+  }
+  if (b.action === "deals_cfg_set") {
+    const url = s(b.url, 400), link = s(b.link, 400), old = await sheetCfg(env, kv), token = b.token === "keep" || !b.token ? old.token : s(b.token, 120);
+    if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return json({ error: "bad_url" }, 400);
+    if (link && !/^https:\/\/docs\.google\.com\//.test(link)) return json({ error: "bad_link" }, 400);
+    await setSheetCfg(kv, { url, token, link }); return json({ ok: true });
+  }
+  if (b.action === "deals_sheet_test") return json({ result: await sheetPush(env, kv, "ping", {}) });
+  if (b.action === "deals_sheet_resync") {
+    const doc = await loadDoc(kv); const result = await sheetPush(env, kv, "replace", { rows: [...doc.deals].reverse().map(sheetRow) });
+    return json({ result, count: doc.deals.length });
   }
   if (b.action === "reviews_get") {                                  // Google review numbers shown on the website (manual backup + live status)
     const get = async (k) => { try { return JSON.parse((await kv.get(k)) || "null"); } catch { return null; } }, g = await get("reviews:g");

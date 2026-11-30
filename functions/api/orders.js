@@ -3,6 +3,7 @@
 // Storage: KV binding SITEDATA (or the existing RECEIPTS binding). Same binding the admin app already uses.
 import { pushAll } from "../_lib/push.js";
 import { addOrder, getOrders } from "../_lib/orderidx.js";
+import { sheetNewOrder } from "../_lib/deals.js";
 const MAX_PNG = 1.5 * 1024 * 1024, TTL = 60 * 60 * 24 * 120; // orders are kept 120 days
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const isPng = (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
@@ -40,6 +41,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
   let unread = 1; try { unread = Math.max(1, (await getOrders(kv)).filter((m) => !m.seen).length); } catch { /* the count is only a bonus */ }
   const job = pushAll(kv, { title: "🚘 New Booking Order", body: `${o.name} · ${o.car}\n📍 ${o.pickup} → ${o.drop}\n📅 ${o.date} ⏰ ${o.time}`, count: unread, id }, new URL(request.url).origin);
   if (waitUntil) waitUntil(job); else await job;
+  const sheetJob = sheetNewOrder(env, kv, o, id).catch(() => {});                           // every website booking also goes to the owner's Google Sheet at once
+  if (waitUntil) waitUntil(sheetJob); else await sheetJob;
   return json({ ok: true, id });
 }
 export const onRequest = () => json({ ok: false, error: "method_not_allowed" }, 405);
