@@ -7,3 +7,4 @@ dist-reports
 !.env.example
 
 noor-dental-clinc
+*.zip

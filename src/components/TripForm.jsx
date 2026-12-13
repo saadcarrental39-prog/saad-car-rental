@@ -6,12 +6,13 @@ import { useT } from "../i18n";
 // Every vehicle is hired WITH a professional driver (there is no self-drive), so "Car with driver" is the default service.
 //
 // DRIVER RULES (shown to the customer before sending):
-//   Local          : the customer chooses
-//                      (a) provide the driver's accommodation + meals, or
-//                      (b) not provide them: the car goes back to our office after the schedule and is sent again at the next pickup time,
-//                          and the customer pays the driver DRIVER_FOOD_PKR for food (the driver arranges his own accommodation).
+//   Local          : no accommodation is provided for the driver. The customer chooses
+//                      (a) to provide the driver's meals, or
+//                      (b) not to provide meals and give the driver DRIVER_FOOD_PKR per day for food.
 //   Out of Station : providing the driver's accommodation + meals for the whole trip is COMPULSORY (checkbox must be ticked).
-export const DRIVER_FOOD_PKR = 2500;   // change here if the amount changes (written as "2500 PKR" so the site's price filter ignores it)
+//   BOTH forms     : (1) FUEL: we hand over a full tank, the customer returns it full, and all fuel used on the journey is paid by the customer (compulsory, ticked by default).
+//                    (2) TOLL TAX and CAR PARKING are paid by the customer (ticked by default). Both boxes are written into the WhatsApp message, the receipt and the order.
+export const DRIVER_FOOD_PKR = 1000;   // per day, Local only. Change here if the amount changes (written as "1000 PKR" so the site's price filter ignores it)
 
 export const COUNTRIES = ["Pakistan", "United Kingdom", "United States", "Canada", "United Arab Emirates", "Saudi Arabia", "Qatar", "Oman", "Kuwait", "Bahrain", "Australia", "New Zealand", "Germany", "France", "Italy", "Spain", "Netherlands", "Belgium", "Switzerland", "Norway", "Sweden", "Denmark", "Ireland", "Turkey", "Azerbaijan", "China", "Japan", "South Korea", "Malaysia", "Singapore", "Thailand", "India", "Bangladesh", "Sri Lanka", "Afghanistan", "Iran", "Egypt", "South Africa", "Other"];
 // Country codes: the number is saved WITH its country code (+92 for Pakistan, +44 for UK ...), so WhatsApp and calls work in one tap
@@ -34,10 +35,12 @@ const PAX = ["1–2", "3–4", "5–7", "8 or more"];
 const SERVICES = { local: ["Car with driver", "Airport transfer", "Full tour package"], out: ["Car with driver", "Complete tour package", "Airport transfer"] };
 const ADDL = { local: ["Hotel & accommodation", "Lunch, dinner & meal arrangements", "City tour / sightseeing"], out: ["Hotel & accommodation", "Lunch, dinner & meal arrangements", "Tour guide (optional)"] };
 export const DRIVER_TEXT = {
-  provide: "Customer provides the driver's accommodation and meals.",
-  own: `Customer does not provide accommodation or meals: the car returns to our office after the schedule and is sent again at the agreed pickup time. Customer pays the driver ${DRIVER_FOOD_PKR} PKR for food, and the driver arranges his own accommodation.`,
+  provide: "Customer provides the driver's meals (no accommodation is provided in Local bookings).",
+  own: `Customer does not provide meals and gives the driver ${DRIVER_FOOD_PKR} PKR per day for food (no accommodation is provided in Local bookings).`,
   agree: "Customer provides the driver's accommodation and meals for the whole trip (compulsory for Out of Station).",
 };
+export const FUEL_TEXT = "We hand over the car with a full tank and the customer returns it with a full tank. All fuel used during the journey is paid by the customer.";
+export const TOLL_TEXT = "Toll tax and car parking charges are paid by the customer.";
 const toDay = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
 
 // Checks the form. Returns { error } or { dd }: dd is the finished booking object used for the message, the receipt, the order and the lead.
@@ -59,11 +62,13 @@ export function prepare(d, svc) {
   if (!d.service) return { error: "Please choose the service required." };
   if (!d.consent) return { error: "Please tick the box to agree to the Privacy Policy." };
   if (out && !d.driver) return { error: "For Out of Station trips you must provide the driver's accommodation and meals. Please tick the box to continue." };
-  if (!out && !d.driver) return { error: "Please choose how the driver's accommodation and meals will be arranged." };
+  if (!out && !d.driver) return { error: "Please choose how the driver's meals will be arranged." };
+  if (d.fuel === false) return { error: "Please accept the fuel terms to continue: full tank given, full tank returned, and all fuel used is paid by the customer." };
+  if (d.toll === false) return { error: "Please accept that toll tax and car parking charges are paid by the customer." };
   const driver = out ? "agree" : d.driver;
   const addl = (d.addl || []).join(", ");
-  const dd = { ...d, phone: wa, whatsapp: wa, drop: out ? clean(d.drop) : clean(d.pickup), service: d.service, addlText: addl, driverText: DRIVER_TEXT[driver], driver };
-  dd.extra = [`Service: ${d.service}`, `From: ${d.country}`, addl && `Extra: ${addl}`, `Driver: ${driver === "provide" ? "customer provides stay + meals" : driver === "own" ? `no stay/meals, car returns to office, ${DRIVER_FOOD_PKR} PKR food` : "customer provides stay + meals (compulsory)"}`, `Return: ${d.rdate}`, clean(d.notes)].filter(Boolean).join(" | ").slice(0, 600);
+  const dd = { ...d, phone: wa, whatsapp: wa, drop: out ? clean(d.drop) : clean(d.pickup), service: d.service, addlText: addl, driverText: DRIVER_TEXT[driver], driver, driverShort: out ? "Customer provides stay + meals" : driver === "own" ? `No meals: ${DRIVER_FOOD_PKR} PKR per day for food` : "Customer provides meals", fuel: true, toll: true, fuelText: FUEL_TEXT, tollText: TOLL_TEXT };
+  dd.extra = [`Service: ${d.service}`, `From: ${d.country}`, addl && `Extra: ${addl}`, `Driver: ${driver === "provide" ? "customer provides meals" : driver === "own" ? `no meals, ${DRIVER_FOOD_PKR} PKR per day for food` : "customer provides stay + meals (compulsory)"}`, "Fuel: full tank given and returned full, fuel used paid by customer", "Toll tax and parking: paid by customer", `Return: ${d.rdate}`, clean(d.notes)].filter(Boolean).join(" | ").slice(0, 600);
   return { dd };
 }
 
@@ -111,18 +116,22 @@ export default function TripForm({ svc, vid, setVid, d, setD, err, busy, onSubmi
       {out ? (
         <label className={`tf-agree${d.driver === "agree" ? " is-on" : ""}`}><input type="checkbox" checked={d.driver === "agree"} onChange={(e) => setD({ ...d, driver: e.target.checked ? "agree" : "" })} /><span><b>{t("I will provide the driver's accommodation and meals for the whole trip.")} *</b><em>{t("This is compulsory for every Out of Station trip.")}</em></span></label>
       ) : (
-        <fieldset className="tf-fs"><legend>{t("Driver's accommodation and meals")} *</legend>
+        <fieldset className="tf-fs"><legend>{t("Driver's meals")} *</legend>
           <div className="tf-opts tf-opts--col">
-            <label className={`tf-o${d.driver === "provide" ? " is-on" : ""}`}><input type="radio" name="driver" checked={d.driver === "provide"} onChange={() => setD({ ...d, driver: "provide" })} /><span><b>{t("I will provide the driver's accommodation and meals.")}</b><em>{t("The driver stays with you for the whole booking.")}</em></span></label>
-            <label className={`tf-o${d.driver === "own" ? " is-on" : ""}`}><input type="radio" name="driver" checked={d.driver === "own"} onChange={() => setD({ ...d, driver: "own" })} /><span><b>{t("I will not provide accommodation and meals.")}</b><em>{t("After your schedule the car returns to our office and we send it again at your next pickup time. You pay the driver {n} PKR for food, and he arranges his own accommodation.", { n: DRIVER_FOOD_PKR })}</em></span></label>
+            <label className={`tf-o${d.driver === "provide" ? " is-on" : ""}`}><input type="radio" name="driver" checked={d.driver === "provide"} onChange={() => setD({ ...d, driver: "provide" })} /><span><b>{t("I will provide the driver's meals.")}</b><em>{t("The driver's meals are arranged by you during the booking.")}</em></span></label>
+            <label className={`tf-o${d.driver === "own" ? " is-on" : ""}`}><input type="radio" name="driver" checked={d.driver === "own"} onChange={() => setD({ ...d, driver: "own" })} /><span><b>{t("I will not provide meals.")}</b><em>{t("I will give {n} PKR per day to the driver for food.", { n: DRIVER_FOOD_PKR })}</em></span></label>
           </div>
         </fieldset>
       )}
 
-      <h3 className="tf-h"><span>4</span>{t("Additional Services")} <small>({t("optional")})</small></h3>
+      <h3 className="tf-h"><span>4</span>{t("Fuel, Toll Tax & Parking")}</h3>
+      <label className={`tf-agree${d.fuel !== false ? " is-on" : ""}`}><input type="checkbox" name="fuel" checked={d.fuel !== false} onChange={(e) => setD({ ...d, fuel: e.target.checked })} /><span><b>{t("Fuel: full tank given, full tank returned. *")}</b><em>{t(FUEL_TEXT)} {t("This is compulsory.")}</em></span></label>
+      <label className={`tf-agree${d.toll !== false ? " is-on" : ""}`}><input type="checkbox" name="toll" checked={d.toll !== false} onChange={(e) => setD({ ...d, toll: e.target.checked })} /><span><b>{t("Toll tax and car parking charges are paid by the customer. *")}</b><em>{t("Selected for you by default.")}</em></span></label>
+
+      <h3 className="tf-h"><span>5</span>{t("Additional Services")} <small>({t("optional")})</small></h3>
       <div className="tf-checks">{ADDL[svc].map((o) => (<label key={o} className="tf-c"><input type="checkbox" checked={(d.addl || []).includes(o)} onChange={() => toggleAddl(o)} /><span>{t(o)}</span></label>))}</div>
 
-      <h3 className="tf-h"><span>5</span>{t("Extra Notes")}</h3>
+      <h3 className="tf-h"><span>6</span>{t("Extra Notes")}</h3>
       <label className="tf-l"><span>{t("Any special requests or details?")}</span><textarea rows="3" maxLength={300} placeholder={out ? t("Tell us about your itinerary, hotel preferences, luggage, or budget...") : t("Tell us about your plan, timing, or any other requirements...")} value={d.notes || ""} onChange={set("notes")} /></label>
 
       <label className={`tf-agree tf-agree--s${d.consent ? " is-on" : ""}`}><input type="checkbox" name="consent" checked={!!d.consent} onChange={(e) => setD({ ...d, consent: e.target.checked })} /><span>{t("I agree to the")} <a href="/privacy-policy" target="_blank" rel="noopener">{t("Privacy Policy")}</a> *</span></label>

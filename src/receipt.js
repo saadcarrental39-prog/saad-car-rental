@@ -67,7 +67,7 @@ export async function makeReceipt(d, v, ref = refNo()) {
       ...(clean(d.trip) ? [["Trip Type", g("trip")]] : []),
       ["Passengers", g("pax")],
     ]],
-    ["VEHICLE", [["Model", `${v.name} ${v.trim || ""}`.trim()], ["Colour", v.color || "-"], ["Service", d.svc === "out" ? "Out of Station · With Driver" : d.svc === "local" ? "Local (Islamabad) · With Driver" : "With Professional Driver"], ...(d.driver ? [["Driver Stay & Meals", d.driver === "own" ? "By driver (food paid by customer)" : "Provided by customer"]] : [])]],
+    ["VEHICLE", [["Model", `${v.name} ${v.trim || ""}`.trim()], ["Colour", v.color || "-"], ["Service", d.svc === "out" ? "Out of Station · With Driver" : d.svc === "local" ? "Local (Islamabad) · With Driver" : "With Professional Driver"], ...(d.driver ? [[d.svc === "out" ? "Driver Stay & Meals" : "Driver Meals", d.driverShort || (d.driver === "own" ? "Food paid to driver by customer" : "Provided by customer")]] : []), ...(d.fuelText ? [["Fuel", "Full tank given and returned; fuel used paid by customer"], ["Toll & Parking", "Paid by customer"]] : [])]],
     ...(clean(d.extra) ? [["NOTES", [["Requirements", g("extra")]]]] : []),
   ];
 

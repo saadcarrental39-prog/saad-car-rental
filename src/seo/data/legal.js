@@ -106,7 +106,7 @@ export const LEGAL = [
       ] },
       { h: "Service types and the driver", p: [
         "Customers choose Local (inside Islamabad) or Out of Station (any trip that leaves Islamabad). The two are quoted differently.",
-        "For Local bookings you choose whether you will provide the driver's accommodation and meals. If you do not, the car returns to our office after your schedule and is sent again at the agreed pickup time, and a food allowance for the driver is paid as set out when you book. For Out of Station trips, providing the driver's accommodation and meals for the whole trip is compulsory.",
+        "For Local bookings no accommodation is provided for the driver, and you choose whether you will provide the driver's meals or give the driver the daily food allowance shown on the booking form. For Out of Station trips, providing the driver's accommodation and meals for the whole trip is compulsory. On every booking we hand over the car with a full tank and you return it with a full tank, all fuel used during the journey is paid by you, and toll tax and car parking charges are paid by you.",
       ] },
       { h: "Driver rules", p: ["Our drivers are experienced professionals. You can expect:"], list: [
         "a valid driving licence and a driver who follows traffic law;",

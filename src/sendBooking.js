@@ -16,6 +16,8 @@ export function buildMessage(d, v, ref) {
   if (d.service) L.push(`🛎️ *Service required:* ${d.service}`);
   if (d.addlText) L.push(`➕ *Additional services:* ${d.addlText}`);
   if (d.driverText) L.push(`🧑‍✈️ *Driver:* ${d.driverText}`);
+  if (d.fuelText) L.push(`⛽ *Fuel:* ${d.fuelText}`);
+  if (d.tollText) L.push(`🛣️ *Toll & parking:* ${d.tollText}`);
   const note = d.service !== undefined ? d.notes : d.extra;
   if (note && String(note).trim()) L.push(`📝 *Notes:* ${String(note).trim()}`);
   L.push("━━━━━━━━━━━━━━━", "✅ Please confirm my booking. Thank you! 🙏");
