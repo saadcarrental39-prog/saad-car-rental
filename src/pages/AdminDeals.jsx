@@ -15,6 +15,10 @@ const n0 = (x) => { const n = Math.round(Number(String(x ?? "").replace(/[, ]/g,
 const rs = (n) => `Rs ${Number(n || 0).toLocaleString("en-PK")}`;
 export const daysBetween = (a, b) => { if (!a || !b) return 0; const d = Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5) + 1; return d > 0 && d < 1000 ? d : 0; };
 export function calc(d) {
+  if (d.tripType === "drop") {                                          // a drop = one price for the whole trip
+    const drop = n0(d.dropRate), extra = n0(d.extraAmt), disc = n0(d.discount), over = n0(d.override), total = over || Math.max(0, drop + extra - disc), paid = n0(d.paid);
+    return { days: 1, rate: drop, base: drop, total, paid, balance: Math.max(0, total - paid), localTotal: total, outTotal: total };
+  }
   const days = n0(d.daysManual) || daysBetween(d.start, d.end), local = n0(d.localRate), out = n0(d.outRate), rate = d.tripType === "out" ? out : local;
   const extra = n0(d.extraAmt), disc = n0(d.discount), base = days * rate, over = n0(d.override);
   const total = over || Math.max(0, base + extra - disc), paid = n0(d.paid);
@@ -26,8 +30,8 @@ const fmtDate = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString("en-GB
 const carLabel = (v) => `${[v.name, v.trim].filter(Boolean).join(" ")}${v.color ? ` (${v.color})` : ""}`;
 const CARS = [...new Set(fleet.flatMap((c) => c.vehicles.filter((v) => !v.placeholder).map(carLabel)))];
 const rateHint = (car) => { const q = String(car || "").toLowerCase(); if (!q) return {}; const v = fleet.flatMap((c) => c.vehicles).find((x) => carLabel(x).toLowerCase() === q) || fleet.flatMap((c) => c.vehicles).find((x) => x.name && q.includes(x.name.toLowerCase())); return v ? { local: v.price, out: v.priceOut } : {}; };
-const blank = () => ({ id: "", name: "", phone: "", car: "", tripType: "local", pickup: "", drop: "", pax: "", start: "", end: "", daysManual: "", localRate: "", outRate: "", extraAmt: "", extraNote: "", discount: "", override: "", paid: "", commission: "", commStatus: "not", status: "pending", notes: "" });
-const toForm = (d) => { const f = { ...blank(), ...d }; ["daysManual", "localRate", "outRate", "extraAmt", "discount", "override", "paid", "commission"].forEach((k) => { f[k] = f[k] ? String(f[k]) : ""; }); return f; };
+const blank = () => ({ id: "", name: "", phone: "", car: "", tripType: "local", pickup: "", drop: "", pax: "", start: "", end: "", daysManual: "", localRate: "", outRate: "", dropRate: "", extraAmt: "", extraNote: "", discount: "", override: "", paid: "", commission: "", commStatus: "not", status: "pending", notes: "" });
+const toForm = (d) => { const f = { ...blank(), ...d }; ["daysManual", "localRate", "outRate", "dropRate", "extraAmt", "discount", "override", "paid", "commission"].forEach((k) => { f[k] = f[k] ? String(f[k]) : ""; }); return f; };
 const Chip = ({ s }) => <span className={`dl-chip dl-${ST[s]?.cls || "yellow"}`}>{ST[s]?.label || s}</span>;
 
 function Num({ label, value, onChange, ph, big }) {
@@ -41,8 +45,8 @@ function Txt({ label, value, onChange, ph, type = "text", list }) {
 function Sums({ f }) {
   const c = calc(f), h = rateHint(f.car);
   return (<div className="dl-sums">
-    <div className="dl-two"><div className={`dl-tot ${f.tripType === "local" ? "on" : ""}`}><small>Local total</small><b>{c.localTotal ? rs(c.localTotal) : "-"}</b></div><div className={`dl-tot ${f.tripType === "out" ? "on" : ""}`}><small>Out of Station total</small><b>{c.outTotal ? rs(c.outTotal) : "-"}</b></div></div>
-    <p className="ad-note">{c.days ? `${c.days} din` : "Din?"} × {rs(c.rate)} = {rs(c.base)}{n0(f.extraAmt) ? ` + extras ${rs(n0(f.extraAmt))}` : ""}{n0(f.discount) ? ` − discount ${rs(n0(f.discount))}` : ""}{n0(f.override) ? ` → final price ${rs(n0(f.override))}` : ""}</p>
+    {f.tripType === "drop" ? <div className="dl-tot on"><small>Drop total (ek trip)</small><b>{c.total ? rs(c.total) : "-"}</b></div> : <div className="dl-two"><div className={`dl-tot ${f.tripType === "local" ? "on" : ""}`}><small>Local total</small><b>{c.localTotal ? rs(c.localTotal) : "-"}</b></div><div className={`dl-tot ${f.tripType === "out" ? "on" : ""}`}><small>Out of Station total</small><b>{c.outTotal ? rs(c.outTotal) : "-"}</b></div></div>}
+    <p className="ad-note">{f.tripType === "drop" ? "Drop price" : <>{c.days ? `${c.days} din` : "Din?"} × {rs(c.rate)}</>} = {rs(c.base)}{n0(f.extraAmt) ? ` + extras ${rs(n0(f.extraAmt))}` : ""}{n0(f.discount) ? ` − discount ${rs(n0(f.discount))}` : ""}{n0(f.override) ? ` → final price ${rs(n0(f.override))}` : ""}</p>
     <div className="dl-final"><span>Total</span><b>{rs(c.total)}</b></div>
     {(h.local || h.out) && <p className="ad-note">Website par listed rent: {h.local ? `Local ${rs(h.local)}` : ""}{h.local && h.out ? " · " : ""}{h.out ? `Out of Station ${rs(h.out)}` : ""}. Aap apni marzi ka rate likh sakte hain.</p>}
   </div>);
@@ -60,8 +64,8 @@ function DealForm({ init, onSave, onClose, onDelete, busy }) {
     <p className="ad-note">{days ? `Dates ke hisab se ${days} din (pehla aur aakhri din dono gine gaye).` : "Dates likhein to din khud ginay jayenge."}</p>
     <div className="dl-grid"><Num label="Din (khud likhna ho to)" value={f.daysManual} onChange={set("daysManual")} ph={days ? String(days) : ""} /><Txt label="Log (pax)" value={f.pax} onChange={set("pax")} /></div>
     <h3 className="dl-h3">Rate (aap ne customer ko jo diya)</h3>
-    <div className="dl-trip">{[["local", "Local"], ["out", "Out of Station"]].map(([k, l]) => <button type="button" key={k} className={`dl-tbtn ${f.tripType === k ? "on" : ""}`} onClick={() => set("tripType")(k)}>{l}</button>)}</div>
-    <div className="dl-grid"><Num label="Local rate (per din)" value={f.localRate} onChange={set("localRate")} ph={h.local ? String(h.local) : "22000"} /><Num label="Out of Station rate (per din)" value={f.outRate} onChange={set("outRate")} ph={h.out ? String(h.out) : "25000"} /></div>
+    <div className="dl-trip">{[["local", "Local"], ["out", "Out of Station"], ["drop", "Drop"]].map(([k, l]) => <button type="button" key={k} className={`dl-tbtn ${f.tripType === k ? "on" : ""}`} onClick={() => set("tripType")(k)}>{l}</button>)}</div>
+    {f.tripType === "drop" ? <Num label="Drop price (poore trip ka, ek dafa)" value={f.dropRate} onChange={set("dropRate")} ph="15000" /> : <div className="dl-grid"><Num label="Local rate (per din)" value={f.localRate} onChange={set("localRate")} ph={h.local ? String(h.local) : "22000"} /><Num label="Out of Station rate (per din)" value={f.outRate} onChange={set("outRate")} ph={h.out ? String(h.out) : "25000"} /></div>}
     <div className="dl-grid"><Num label="Extra charges" value={f.extraAmt} onChange={set("extraAmt")} /><Txt label="Extra kis ka (fuel, toll...)" value={f.extraNote} onChange={set("extraNote")} /></div>
     <div className="dl-grid"><Num label="Discount / kam" value={f.discount} onChange={set("discount")} /><Num label="Final price (khud likhna ho to)" value={f.override} onChange={set("override")} /></div>
     <Sums f={f} />
@@ -80,7 +84,7 @@ function Card({ d, onStatus, onEdit }) {
   const c = calc(d), wa = digits(d.phone);
   return (<article className={`dl-card dl-bar-${ST[d.status]?.cls}`}>
     <div className="dl-top"><div><b>{d.name || "Naam nahi"}</b><small>{d.ref || d.no}{d.src === "web" ? " · website" : ""}</small></div><Chip s={d.status} /></div>
-    <p className="dl-car">{d.car || "Gaari?"} · {d.tripType === "out" ? "Out of Station" : "Local"}</p>
+    <p className="dl-car">{d.car || "Gaari?"} · {d.tripType === "out" ? "Out of Station" : d.tripType === "drop" ? "Drop" : "Local"}</p>
     <p className="dl-meta">{d.start ? `${fmtDate(d.start)}${d.end && d.end !== d.start ? ` → ${fmtDate(d.end)}` : ""}` : "Date?"}{c.days ? ` · ${c.days} din` : ""}{d.pickup || d.drop ? ` · ${d.pickup || "?"} → ${d.drop || "?"}` : ""}</p>
     <div className="dl-money"><span>Total <b>{c.total ? rs(c.total) : "-"}</b></span><span>Mila <b>{rs(c.paid)}</b></span><span className={c.balance ? "due" : "ok"}>Baqi <b>{rs(c.balance)}</b></span>{n0(d.commission) > 0 && <span className={d.commStatus === "clear" ? "ok" : "due"}>Commission <b>{rs(d.commission)} {d.commStatus === "clear" ? "✓" : ""}</b></span>}</div>
     <div className="dl-links">{d.phone && <a href={`tel:${d.phone}`}>📞 Call</a>}{wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>}<button type="button" onClick={() => onEdit(d)}>✏️ Edit</button></div>
@@ -97,8 +101,8 @@ function Calculator({ onCreate }) {
     <Txt label="Gaari" value={f.car} onChange={set("car")} list="dl-cars2" ph="Land Cruiser V8 2018" /><datalist id="dl-cars2">{CARS.map((x) => <option key={x} value={x} />)}</datalist>
     <div className="dl-grid"><Txt label="Start date" type="date" value={f.start} onChange={set("start")} /><Txt label="End date" type="date" value={f.end} onChange={set("end")} /></div>
     <div className="dl-grid"><Num label="Din (khud likhna ho to)" value={f.daysManual} onChange={set("daysManual")} ph={daysBetween(f.start, f.end) ? String(daysBetween(f.start, f.end)) : ""} /><div className="dl-bal"><small>Total din</small><b>{c.days || "-"}</b></div></div>
-    <div className="dl-trip">{[["local", "Local"], ["out", "Out of Station"]].map(([k, l]) => <button type="button" key={k} className={`dl-tbtn ${f.tripType === k ? "on" : ""}`} onClick={() => set("tripType")(k)}>{l}</button>)}</div>
-    <div className="dl-grid"><Num label="Local rate (per din)" value={f.localRate} onChange={set("localRate")} ph={h.local ? String(h.local) : ""} /><Num label="Out of Station rate (per din)" value={f.outRate} onChange={set("outRate")} ph={h.out ? String(h.out) : ""} /></div>
+    <div className="dl-trip">{[["local", "Local"], ["out", "Out of Station"], ["drop", "Drop"]].map(([k, l]) => <button type="button" key={k} className={`dl-tbtn ${f.tripType === k ? "on" : ""}`} onClick={() => set("tripType")(k)}>{l}</button>)}</div>
+    {f.tripType === "drop" ? <Num label="Drop price (poore trip ka, ek dafa)" value={f.dropRate} onChange={set("dropRate")} ph="15000" /> : <div className="dl-grid"><Num label="Local rate (per din)" value={f.localRate} onChange={set("localRate")} ph={h.local ? String(h.local) : ""} /><Num label="Out of Station rate (per din)" value={f.outRate} onChange={set("outRate")} ph={h.out ? String(h.out) : ""} /></div>}
     <div className="dl-grid"><Num label="Extra charges" value={f.extraAmt} onChange={set("extraAmt")} /><Num label="Discount / kam" value={f.discount} onChange={set("discount")} /></div>
     <Txt label="Extra kis ka" value={f.extraNote} onChange={set("extraNote")} ph="fuel, toll, driver stay..." />
     <Sums f={f} />
@@ -117,7 +121,7 @@ function SheetTab({ tok, api, sheet, deals, reload }) {
   const test = () => run(async () => { const j = await api("deals_sheet_test", {}, tok); setMsg(j.result === "ok" ? "✅ Sheet connect hai. Booking aate hi sheet mein add hogi." : j.result === "off" ? "Pehle URL save karein." : `⚠️ ${j.result}`); });
   const resync = () => run(async () => { const j = await api("deals_sheet_resync", {}, tok); setMsg(j.result === "ok" ? `✅ ${j.count} bookings sheet mein bhej di gayin.` : `⚠️ ${j.result}`); });
   const csv = () => { const H = ["No", "Status", "Customer", "Phone", "Car", "Trip", "Start", "End", "Days", "Total", "Paid", "Balance", "Commission", "Commission status", "Notes"], q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
-    const rows = deals.map((d) => { const c = calc(d); return [d.ref || d.no, ST[d.status]?.label, d.name, d.phone, d.car, d.tripType === "out" ? "Out of Station" : "Local", d.start, d.end, c.days, c.total, c.paid, c.balance, d.commission, d.commStatus === "clear" ? "Clear" : "Not clear", d.notes]; });
+    const rows = deals.map((d) => { const c = calc(d); return [d.ref || d.no, ST[d.status]?.label, d.name, d.phone, d.car, d.tripType === "out" ? "Out of Station" : d.tripType === "drop" ? "Drop" : "Local", d.start, d.end, c.days, c.total, c.paid, c.balance, d.commission, d.commStatus === "clear" ? "Clear" : "Not clear", d.notes]; });
     const blob = new Blob(["\ufeff" + [H, ...rows].map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `saad-bookings-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); };
   return (<><section className="ad-card"><h2>Google Sheet</h2>
     <p className="ad-note">{sheet?.connected ? "✅ Sheet connected hai: har nayi booking aur har badlav khud sheet mein jata hai." : "⛔ Abhi sheet connect nahi. Neeche ke steps karein (sirf ek baar)."}</p>

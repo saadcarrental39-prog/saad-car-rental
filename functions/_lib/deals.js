@@ -14,6 +14,10 @@ const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart
 export const daysBetween = (a, b) => { if (!a || !b) return 0; const d = Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5) + 1; return d > 0 && d < 1000 ? d : 0; };
 /** The one price calculation (the app uses the same formula): days x rate of the chosen trip type + extras - discount, unless a final price is typed by hand. */
 export function calc(d) {
+  if (d.tripType === "drop") {                                        // a drop is ONE price for the whole trip (no days)
+    const total = d.override > 0 ? d.override : Math.max(0, d.dropRate + d.extraAmt - d.discount);
+    return { days: 1, rate: d.dropRate, base: d.dropRate, total, balance: Math.max(0, total - d.paid) };
+  }
   const days = d.daysManual > 0 ? d.daysManual : daysBetween(d.start, d.end);
   const rate = d.tripType === "out" ? d.outRate : d.localRate;
   const base = days * rate;
@@ -25,9 +29,9 @@ export function clean(o, prev = {}) {
   const st = STATUS.includes(o.status) ? o.status : prev.status || "pending";
   return {
     id: prev.id || str(o.id, 40).replace(/[^A-Za-z0-9-]/g, ""), no: prev.no || "", src: prev.src || (o.src === "web" ? "web" : "manual"), ts: prev.ts || Date.now(), upd: Date.now(), ref: prev.ref || str(o.ref, 30),
-    status: st, name: str(o.name, 70), phone: str(o.phone, 25), car: str(o.car, 90), tripType: o.tripType === "out" ? "out" : "local",
+    status: st, name: str(o.name, 70), phone: str(o.phone, 25), car: str(o.car, 90), tripType: ["out", "drop"].includes(o.tripType) ? o.tripType : "local",
     pickup: str(o.pickup, 90), drop: str(o.drop, 90), pax: str(o.pax, 6), time: str(o.time, 8), start: day(o.start), end: day(o.end), daysManual: num(o.daysManual, 999),
-    localRate: num(o.localRate), outRate: num(o.outRate), extraAmt: num(o.extraAmt), extraNote: str(o.extraNote, 80), discount: num(o.discount), override: num(o.override), paid: num(o.paid),
+    localRate: num(o.localRate), outRate: num(o.outRate), dropRate: num(o.dropRate), extraAmt: num(o.extraAmt), extraNote: str(o.extraNote, 80), discount: num(o.discount), override: num(o.override), paid: num(o.paid),
     commission: num(o.commission), commStatus: o.commStatus === "clear" ? "clear" : "not", notes: str(o.notes, 400),
   };
 }
@@ -43,7 +47,7 @@ export async function importOrders(kv, doc) {
   const have = new Set([...doc.imported, ...doc.removed, ...doc.deals.map((d) => d.id)]); let added = false;
   for (const m of [...list].reverse()) {                                         // oldest first so the numbers follow the order of arrival
     const id = `o${m.id}`; if (have.has(id) || !m.id) continue;
-    const d = clean({ id, src: "web", ref: m.ref, status: "pending", name: m.name, phone: m.phone, car: m.car, pickup: m.pickup, drop: m.drop, pax: m.pax, time: m.time, start: m.date, end: m.date, notes: m.extra }, {});
+    const d = clean({ id, src: "web", ref: m.ref, status: "pending", name: m.name, phone: m.phone, car: m.car, pickup: m.pickup, drop: m.drop, pax: m.pax, time: m.time, start: m.date, end: m.date, notes: m.extra, tripType: m.svc }, {});
     d.id = id; d.ts = Number(m.ts) || Date.now(); d.no = nextNo(doc); doc.deals.push(d); doc.imported.push(id); added = true;
   }
   return added;
@@ -54,7 +58,7 @@ export async function sheetCfg(env, kv) { let c = null; try { c = await kv.get(C
 export async function setSheetCfg(kv, c) { await kv.put(CFG, JSON.stringify({ url: str(c.url, 400), token: str(c.token, 120), link: str(c.link, 400) })); }
 export function sheetRow(d) {
   const c = calc(d), iso = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
-  return [d.id, d.ref || d.no || "", iso(d.ts), LABEL[d.status] || "Pending", d.name, d.phone, d.car, d.tripType === "out" ? "Out of Station" : "Local", d.pickup, d.drop, d.start, d.end, c.days || "", d.localRate || "", d.outRate || "", c.rate || "",
+  return [d.id, d.ref || d.no || "", iso(d.ts), LABEL[d.status] || "Pending", d.name, d.phone, d.car, d.tripType === "out" ? "Out of Station" : d.tripType === "drop" ? "Drop" : "Local", d.pickup, d.drop, d.start, d.end, c.days || "", d.localRate || "", d.outRate || "", c.rate || "",
     c.base || "", d.extraAmt || "", d.discount || "", c.total || "", d.paid || "", c.balance || "", d.commission || "", d.commStatus === "clear" ? "Clear" : "Not clear", d.notes, iso(d.upd || d.ts)];
 }
 /** Send to the sheet. Never throws: returns "ok", "off" (no sheet connected) or "error: ...". */
@@ -68,7 +72,7 @@ export async function sheetPush(env, kv, action, payload) {
 }
 /** A website booking arrives: put it in the sheet at once (before the owner opens the app). */
 export async function sheetNewOrder(env, kv, o, id) {
-  const d = clean({ id: `o${id}`, src: "web", ref: o.ref, status: "pending", name: o.name, phone: o.phone, car: o.car, pickup: o.pickup, drop: o.drop, pax: o.pax, time: o.time, start: o.date, end: o.date, notes: o.extra }, {});
+  const d = clean({ id: `o${id}`, src: "web", ref: o.ref, status: "pending", name: o.name, phone: o.phone, car: o.car, pickup: o.pickup, drop: o.drop, pax: o.pax, time: o.time, start: o.date, end: o.date, notes: o.extra, tripType: o.svc }, {});
   d.id = `o${id}`; d.ts = Date.now(); return sheetPush(env, kv, "upsert", { rows: [sheetRow(d)] });
 }
 export { hex };

@@ -12,6 +12,7 @@ import { SERVICE_PAGES } from "./data/services";
 import { FAQS } from "./data/faq";
 import { AUDIENCES } from "./data/audiences";
 import { LANDINGS, PACKAGES_HUB } from "./data/landing";
+import { DROP_PAGES } from "./data/drops";
 import { LEGAL } from "./data/legal";
 import { GUIDE } from "./data/guide";
 import { SPOTS } from "./data/islamabad";
@@ -191,7 +192,7 @@ PLACES.filter((p) => p.status === "live").forEach((p) => {
 ROUTES.filter((r) => r.status === "live").forEach((r) => {
   const p = place(r.to); const path = `/routes/${r.slug}`;
   const v = vehiclesForPlace(p).filter((c) => photoOf(c)); const lead = (v[0] || { slug: "prado" }).slug;
-  add({ path, kind: "route", slug: r.slug, faqs: routeFaqs(p), title: `Islamabad to ${nm(p)} Car With Driver`, h1: `Islamabad to ${p.name} Car With Driver`, priority: 0.8,
+  add({ path, kind: "route", slug: r.slug, faqs: [...routeFaqs(p), { q: `Do you offer a one-way drop from Islamabad to ${nm(p)}?`, a: `Yes. Choose Drop when you book and a professional driver takes you from Islamabad or Rawalpindi to ${nm(p)} and returns afterwards. Toll tax and parking are paid by the customer, and you receive a written quote before you travel.` }], title: `Islamabad to ${nm(p)} Car With Driver`, h1: `Islamabad to ${p.name} Car With Driver`, priority: 0.8,
     breadcrumbs: [home, { name: "Routes", path: "/routes" }, { name: `Islamabad to ${p.name}`, path }],
     description: fit([`Book a car with professional driver from Islamabad or Rawalpindi to ${p.name}. ${TERRAIN[p.terrain].label[0].toUpperCase()}${TERRAIN[p.terrain].label.slice(1)} route.`, `${v.slice(0, 3).map((c) => VEH_SEO[c.slug] || c.title).join(", ")} available.`, CTA]),
     og: { a: `ISLAMABAD → ${nm(p).toUpperCase()}`, b: "Car with professional driver", vehicle: lead }, service: { type: "Intercity car rental with driver", areas: ["Islamabad", p.name] } });
@@ -226,6 +227,23 @@ add({ path: PACKAGES_HUB.path, kind: "landing", slug: "packages", title: PACKAGE
 LANDINGS.forEach((l) => {
   add({ path: l.path, kind: "landing", slug: l.slug, title: l.title, h1: l.h1, description: l.description, priority: 0.8, changefreq: "weekly", faqs: l.faqs, updated: B.contentUpdated,
     breadcrumbs: [home, { name: "Offers and packages", path: PACKAGES_HUB.path }, { name: l.pkg, path: l.path }], og: l.og, service: l.service });
+});
+
+
+// ---------------------------------------------------------------- DROP SERVICE (one-way drop to any city)
+add({ path: "/islamabad-drop-service", kind: "drop", slug: "hub", title: "Islamabad Drop Service: One-Way Car Drop", h1: "Islamabad Drop Service: One-Way Car Drop to Any City With a Professional Driver",
+  description: "One-way car drop with a professional driver from Islamabad to Lahore, Murree, Peshawar, Gujrat, Jhelum, Gujranwala and 80+ cities. Written quote before you travel.",
+  priority: 0.9, changefreq: "weekly", updated: B.contentUpdated,
+  faqs: [{ q: "What is a one-way drop?", a: "A one-way drop takes you from Islamabad or Rawalpindi to another city. The car and driver return afterwards, so you do not pay for days of waiting." }, { q: "Which cities do you drop to?", a: "We drop to Lahore, Murree, Nathia Gali, Abbottabad, Gujrat, Jhelum, Gujranwala, Galiyat, Peshawar, Faisalabad, Multan, Sialkot and many other cities. If your city is not listed, type it in the booking form and we confirm." }, { q: "Do toll tax and parking cost extra?", a: "Toll tax and car parking charges are paid by the customer. We write this in your quote." }, { q: "How is the price decided?", a: "A drop is quoted per trip, based on the destination, the vehicle and the date. You receive the quote in writing before you travel." }],
+  itemList: DROP_PAGES.map((x) => ({ name: `Islamabad to ${x.city} drop`, path: `/drop/islamabad-to-${x.slug}` })),
+  breadcrumbs: [home, { name: "Drop service", path: "/islamabad-drop-service" }], og: { a: "ISLAMABAD DROP SERVICE", b: "One-way · Any city · With driver", vehicle: "prado" },
+  service: { type: "One-way car drop with professional driver", areas: ["Islamabad", "Rawalpindi", "Pakistan"] } });
+DROP_PAGES.forEach((x) => {
+  add({ path: `/drop/islamabad-to-${x.slug}`, kind: "drop", slug: x.slug, title: `Islamabad to ${x.city} Drop With Driver`, h1: `Islamabad to ${x.city} Drop: One-Way Car With a Professional Driver`,
+    description: `One-way drop from Islamabad to ${x.city} with a professional driver, ${x.journey}. Choose Drop when you book and get a written quote before you travel.`,
+    priority: 0.7, changefreq: "monthly", updated: B.contentUpdated, faqs: [...x.faqs, { q: `What is the difference between a drop and a trip to ${x.city}?`, a: `A drop is one way: the car and driver take you to ${x.city} and return. A trip, booked as Out of Station, keeps the car and driver with you for the days you choose.` }, { q: "Do toll tax and parking cost extra?", a: "Toll tax and car parking charges are paid by the customer. We write this in your quote." }],
+    breadcrumbs: [home, { name: "Drop service", path: "/islamabad-drop-service" }, { name: `Islamabad to ${x.city}`, path: `/drop/islamabad-to-${x.slug}` }],
+    og: { a: `ISLAMABAD TO ${x.city.toUpperCase()}`, b: "One-way drop · With driver", vehicle: x.vehicles[0] }, service: { type: `One-way car drop from Islamabad to ${x.city}`, areas: ["Islamabad", "Rawalpindi", x.city] } });
 });
 
 // ---------------------------------------------------------------- search guide + legal pages

@@ -10,7 +10,7 @@ export function buildMessage(d, v, ref) {
   const L = ["🚘 *SAAD CAR RENTAL SERVICES*", "✨ _Premium Car Rental With Professional Driver_", "━━━━━━━━━━━━━━━", `🧾 *New Booking Request*  #${ref}`, "",
     `🚗 *Vehicle:* ${car}`, `👤 *Name:* ${d.name || ""}`, `📞 *Phone:* ${d.phone || ""}`, ...(d.whatsapp && String(d.whatsapp).trim() ? [`💬 *WhatsApp:* ${String(d.whatsapp).trim()}`] : []), `📍 *Pickup:* ${d.pickup || ""}`, `🏁 *Drop-off:* ${d.drop || ""}`, ...(svcFull(d.svc) ? [`🧭 *Service:* ${svcFull(d.svc)}`] : []),
     `📅 *Date:* ${prettyDate(d.date)}`, ...(d.time ? [`⏰ *Time:* ${prettyTime(d.time)}`] : [])];
-  if (d.rdate) L.push(`🔁 *Return date:* ${prettyDate(d.rdate)}`);
+  if (d.rdate && d.svc !== "drop") L.push(`🔁 *Return date:* ${prettyDate(d.rdate)}`);
   if (d.pax) L.push(`👥 *Passengers:* ${d.pax}`);
   if (d.country) L.push(`🌍 *Travelling from:* ${d.country}`);
   if (d.service) L.push(`🛎️ *Service required:* ${d.service}`);

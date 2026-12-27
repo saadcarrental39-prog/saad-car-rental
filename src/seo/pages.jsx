@@ -24,6 +24,7 @@ import { Hero, Cta, Answer, Sec, Faq, Chips, Bullets, LinkCards, VehicleStrip, S
 import { factRows, ratesOf, seatsOf, similarCars, rs } from "./data/vehicleFacts";
 import { GUIDES, GUIDES_HUB, guide, TERMS_ROWS } from "./data/articles";
 import { LANDINGS, PACKAGES_HUB, landing, GROUPS } from "./data/landing";
+import { DROP_REGIONS, DROP_PAGES, dropPage, dropSlug } from "./data/drops";
 import { OfferBox } from "./blocks";
 import { OFFER } from "../offer";
 import { TourHubPage, TourSpotPage } from "./tourPages";
@@ -101,6 +102,7 @@ export function RoutePage({ slug }) {
     <Sec id="related" title="Related pages" tone="grey">
       <LinkCards items={[{ to: placePath(p), title: `Car rental in ${p.name}`, text: "About the destination and how we serve it" }, ...near.slice(0, 3).map((x) => ({ to: tripPath(x), title: tripLabel(x) })), ...servicesForPlace(p).slice(0, 2).map(svcCard)]} />
     </Sec>
+    <Sec id="drop" title={`One-way drop from Islamabad to ${nm(p)}`} tone="grey"><p>Going to {nm(p)} and staying there? Book a one-way drop: a professional driver takes you to {nm(p)} and returns, so you pay for the single journey. Toll tax and parking are paid by the customer, and you receive a written quote before you travel.</p><p><a href={`/book?svc=drop&to=${encodeURIComponent(nm(p))}`}>Book a drop to {nm(p)} →</a>{pageByPath(`/drop/islamabad-to-${p.slug}`) ? <> · <Link to={`/drop/islamabad-to-${p.slug}`}>Islamabad to {nm(p)} drop page →</Link></> : null} · <Link to="/islamabad-drop-service">All drop cities →</Link></p></Sec>
     <Sec id="guides" title="Guides for this trip"><LinkCards items={[{ to: "/guides/northern-pakistan-road-trip-itineraries", title: "Northern Pakistan road trip itineraries", text: "Day-by-day plans with typical driving times" }, { to: "/guides/car-rental-with-driver-islamabad-rates", title: "Rates guide: what decides the price", text: "How a quote is built and what to ask" }, { to: "/guides/murree-galiyat-winter-road-guide", title: "Winter road guide: Murree and Galiyat", text: "Vehicle, timing and what to carry in snow" }]} /></Sec>
     <Faq items={faqs} />
     <Cta ctx={`Islamabad to ${p.name}`} {...bookingFor(p)} />
@@ -613,6 +615,43 @@ export function HomeOffers() {
     <p><Link to="/packages">All offers and packages →</Link></p></section>);
 }
 
+
+// ------------------------------------------------------------------ DROP SERVICE (/islamabad-drop-service and /drop/islamabad-to-<city>)
+const dropBook = (city) => `/book?svc=drop&to=${encodeURIComponent(city)}`;
+export function DropHubPage() {
+  const p = pageByPath("/islamabad-drop-service");
+  const has = new Set(DROP_PAGES.map((x) => x.city));
+  return (<>
+    <Hero eyebrow="Drop service" h1="Islamabad Drop Service: One-Way Car Drop to Any City With a Professional Driver" lead="Need to get from Islamabad to another city and stay there? Book a one-way drop. The car and your professional driver take you to your destination and return, and you receive a written quote before you travel." crumbs={p.breadcrumbs}><Updated /></Hero>
+    <Sec id="answer" title="What is a drop service?"><Answer q="Can I book a one-way car drop from Islamabad to another city?">Yes. Choose Drop when you book, tell us your pickup in Islamabad or Rawalpindi, the city you want to be dropped at and the date. A professional driver takes you there and returns afterwards, so you pay for the one-way journey and not for days of waiting. We drop to Lahore, Murree, Nathia Gali, Abbottabad, Gujrat, Jhelum, Gujranwala, Peshawar, Faisalabad, Multan and every other city on the list below.</Answer></Sec>
+    <Sec id="diff" title="Drop, Local or Out of Station?" tone="grey"><DataTable head={["Service", "What it is", "Best for"]} rows={[["Drop (one way)", "Islamabad to your destination. The car and driver return afterwards.", "Arriving in another city and staying there."], ["Out of Station", "A trip that leaves Islamabad with the car and driver staying with you for the days you book.", "Tours, round trips and multi-day travel."], ["Local", "Daily travel inside Islamabad and Rawalpindi with a driver.", "Meetings, shopping, hotels and city days."]]} /><p><Link to="/book?svc=drop">Book a drop →</Link> · <Link to="/out-of-station-car-rental">Out of Station trips →</Link> · <Link to="/local-car-rental-islamabad">Local service →</Link></p></Sec>
+    <Sec id="popular" title="Popular drops from Islamabad"><LinkCards items={DROP_PAGES.map((x) => ({ to: `/drop/islamabad-to-${x.slug}`, title: `Islamabad to ${x.city}`, text: `One-way drop with a professional driver, ${x.journey}.` }))} /></Sec>
+    <Sec id="cities" title="Every city we drop to" tone="grey"><p>Tap a city to start a drop booking. If your city is not listed, choose Drop and type it in the booking form: we confirm the drop and quote it.</p>
+      {DROP_REGIONS.map(([region, list]) => (<div key={region}><h3 className="sx-h3">{region}</h3><p className="sx-chips">{list.map((c) => (has.has(c) ? <Link key={c} className="sx-chip" to={`/drop/islamabad-to-${dropSlug(c)}`}>Islamabad to {c}</Link> : <a key={c} className="sx-chip" href={dropBook(c)}>Islamabad to {c}</a>))}</p></div>))}</Sec>
+    <Sec id="how" title="How a drop booking works"><Steps items={[["1. Choose Drop", "Press Book Now and choose Drop, or open the booking form from this page."], ["2. Send the details", "Pickup in Islamabad or Rawalpindi, the city, the date, the number of passengers and your preferred vehicle."], ["3. We confirm", "We confirm the vehicle and the driver and send you a written quote before you travel."], ["4. Travel", "Your professional driver takes you to your destination and returns. Toll tax and parking charges are paid by the customer."]]} /></Sec>
+    <Faq items={[{ q: "What is a one-way drop?", a: "A one-way drop takes you from Islamabad or Rawalpindi to another city. The car and driver return afterwards, so you do not pay for days of waiting." }, { q: "Which cities do you drop to?", a: "We drop to every city on this page, including Lahore, Murree, Nathia Gali, Abbottabad, Gujrat, Jhelum, Gujranwala, Galiyat, Peshawar, Faisalabad, Multan and Sialkot. If your city is not listed, type it in the booking form and we confirm." }, { q: "Do toll tax and parking cost extra?", a: "Toll tax and car parking charges are paid by the customer. We write this in your quote." }, { q: "Can I book a drop and a return later?", a: "Yes. Choose Drop for the first journey and tell us the return date, or ask for the return in the notes. We quote both parts clearly." }, { q: "How is the price decided?", a: "A drop is quoted per trip, based on the destination, the vehicle and the date. You receive the quote in writing before you travel." }]} />
+    <Cta ctx="Drop service" from="Islamabad" svc="drop" title="Book your drop" text="Choose Drop, tell us your pickup, destination and date, and we reply with a written quote." />
+  </>);
+}
+export function DropPage({ slug }) {
+  const a = dropPage(slug); const path = `/drop/islamabad-to-${slug}`; const p = pageByPath(path);
+  const cats = a.vehicles.map(category).filter(Boolean); const route = pageByPath(`/routes/islamabad-to-${slug}`);
+  const near = a.nearby.map(dropPage).filter(Boolean);
+  const rows = [["Route", `Islamabad or Rawalpindi to ${a.city}, one way`], ["Service", "Drop with a professional driver (the car and driver return afterwards)"], ["Typical journey", `${a.journey}, depending on traffic, weather and road work`], ["Road", a.road], ["Region", a.region], ["Toll tax and parking", "Paid by the customer"], ["Quote", "Written quote before you travel"]];
+  return (<>
+    <Hero eyebrow="Drop service" h1={`Islamabad to ${a.city} Drop: One-Way Car With a Professional Driver`} lead={`Going to ${a.city} and staying there? Book a one-way drop from Islamabad. A professional driver takes you to ${a.city} and returns, and you receive a written quote before you travel.`} crumbs={p.breadcrumbs}><Updated /></Hero>
+    <Sec id="answer" title={`Can I book a one-way drop from Islamabad to ${a.city}?`}><Answer q="Short answer: yes.">{`Yes. Choose Drop when you book, send your pickup in Islamabad or Rawalpindi, the date and the number of passengers, and we confirm the vehicle and a written quote. The drop to ${a.city} usually takes ${a.journey} on ${a.road}. The car and driver return afterwards, so you pay for the one-way journey.`}</Answer></Sec>
+    <Sec id="glance" title={`The ${a.city} drop at a glance`} tone="grey"><DataTable head={["Point", "Details"]} rows={rows} /></Sec>
+    <Sec id="who" title={`Who books a drop to ${a.city}`}><Bullets items={a.who} /></Sec>
+    <Sec id="tips" title={`Tips for your ${a.city} drop`} tone="grey"><Bullets items={a.tips} /></Sec>
+    <Sec id="vehicles" title={`Vehicles for the ${a.city} drop`}><p>Every vehicle comes with an experienced professional driver. Tell us your group size and luggage and we confirm the right one.</p><VehicleStrip cats={cats} /></Sec>
+    <Sec id="how" title="How to book" tone="grey"><Steps items={[["1. Choose Drop", "Press Book Now and choose Drop."], ["2. Send the details", `Pickup, ${a.city} as the destination, the date and passengers.`], ["3. We confirm", "We confirm the vehicle and send a written quote."], ["4. Travel", `Your driver takes you to ${a.city} and returns afterwards.`]]} /><p><a href={dropBook(a.city)}>Start your {a.city} drop booking →</a></p></Sec>
+    <Sec id="more" title="More options"><LinkCards items={[...(route ? [{ to: route.path, title: `Islamabad to ${a.city} car with driver`, text: "A trip where the car and driver stay with you for the days you book." }] : []), { to: "/islamabad-drop-service", title: "All drop cities", text: "One-way drops from Islamabad to every city we serve." }, ...near.map((x) => ({ to: `/drop/islamabad-to-${x.slug}`, title: `Islamabad to ${x.city} drop`, text: `One-way drop, ${x.journey}.` }))]} /></Sec>
+    <Faq items={[...a.faqs, { q: `What is the difference between a drop and a trip to ${a.city}?`, a: `A drop is one way: the car and driver take you to ${a.city} and return. A trip, booked as Out of Station, keeps the car and driver with you for the days you choose.` }, { q: "Do toll tax and parking cost extra?", a: "Toll tax and car parking charges are paid by the customer. We write this in your quote." }]} />
+    <Cta ctx={`Drop to ${a.city}`} from="Islamabad" to={a.city} svc="drop" title={`Book your ${a.city} drop`} text="Choose Drop, tell us your pickup and date, and we reply with a written quote." />
+  </>);
+}
+
 // ------------------------------------------------------------------ router glue
 function SeoBody({ page }) {
   const k = page.kind;
@@ -625,6 +664,7 @@ function SeoBody({ page }) {
   if (k === "faq") return <FaqPage />;
   if (k === "hub") return <HubPage slug={page.slug} />;
   if (k === "audience") return <AudiencePage slug={page.slug} />;
+  if (k === "drop") return page.slug === "hub" ? <DropHubPage /> : <DropPage slug={page.slug} />;
   if (k === "landing") return page.slug === "packages" ? <PackagesPage /> : <LandingPage slug={page.slug} />;
   if (k === "legal") return <LegalPage slug={page.slug} />;
   if (k === "guide") return <GuidePage />;

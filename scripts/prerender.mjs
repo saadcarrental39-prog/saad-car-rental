@@ -81,7 +81,7 @@ const urlset = (items, ns = "") => `<?xml version="1.0" encoding="UTF-8"?>\n<url
 const urlTag = (p, extra = "") => `<url><loc>${x(site + (p.path === "/" ? "/" : p.path))}</loc><lastmod>${(p.updated || BUSINESS.contentUpdated)}</lastmod>${extra}</url>`;   // lastmod = the content review date in business.config.js (stable between deploys)
 const idx = PAGES.filter((p) => p.indexable);
 const groups = {
-  "sitemap-pages.xml": idx.filter((p) => ["app", "about", "contact", "hub", "faq", "airport", "guide", "legal", "audience", "pillar", "info", "article", "wedding", "landing"].includes(p.kind)),
+  "sitemap-pages.xml": idx.filter((p) => ["app", "about", "contact", "hub", "faq", "airport", "guide", "legal", "audience", "pillar", "info", "article", "wedding", "landing", "drop"].includes(p.kind)),
   "sitemap-companies.xml": idx.filter((p) => p.kind === "company" || p.kind === "cohub"),
   "sitemap-islamabad.xml": idx.filter((p) => p.kind === "spot"),
   "sitemap-vehicles.xml": idx.filter((p) => p.kind === "vehicle"),
@@ -161,6 +161,10 @@ const catalog = {
       description: "Photos, reels and full details of trips and tourist spots (Murree, Patriata, Ayubia, Naran, Hunza, Skardu) with a car and professional driver from Islamabad. New posts are added regularly.",
       tags: ["trips", "tourist-spots", "videos", "northern-pakistan"],
       representativeQueries: ["Islamabad to Murree car with driver spots", "Patriata chairlift visit from Islamabad", "Hunza trip by car with driver"] },
+    { identifier: urn("site:drop"), displayName: "Islamabad drop service: one-way car drop with driver", type: "text/html", url: site + "/islamabad-drop-service",
+      description: "One-way car drop with a professional driver from Islamabad or Rawalpindi to Lahore, Murree, Nathia Gali, Abbottabad, Gujrat, Jhelum, Gujranwala, Galiyat, Peshawar, Faisalabad, Multan, Sialkot and 80+ other cities. Quoted per trip in writing.",
+      tags: ["drop", "one-way", "intercity", "islamabad"],
+      representativeQueries: ["Islamabad to Lahore car drop with driver", "one way drop Islamabad to Murree", "Islamabad to Gujrat drop service", "Islamabad to Peshawar car with driver one way"] },
     { identifier: urn("site:sitemap"), displayName: "Sitemap index", type: "application/xml", url: site + "/sitemap.xml",
       description: "Index of every public page on the website (vehicles, services, locations, destinations, routes).", tags: ["sitemap"] },
   ],
