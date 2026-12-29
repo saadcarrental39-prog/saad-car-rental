@@ -13,6 +13,7 @@ import { FAQS } from "./data/faq";
 import { AUDIENCES } from "./data/audiences";
 import { LANDINGS, PACKAGES_HUB } from "./data/landing";
 import { DROP_PAGES } from "./data/drops";
+import { TEAM_SEED } from "./data/team";
 import { LEGAL } from "./data/legal";
 import { GUIDE } from "./data/guide";
 import { SPOTS } from "./data/islamabad";
@@ -245,6 +246,13 @@ DROP_PAGES.forEach((x) => {
     breadcrumbs: [home, { name: "Drop service", path: "/islamabad-drop-service" }, { name: `Islamabad to ${x.city}`, path: `/drop/islamabad-to-${x.slug}` }],
     og: { a: `ISLAMABAD TO ${x.city.toUpperCase()}`, b: "One-way drop · With driver", vehicle: x.vehicles[0] }, service: { type: `One-way car drop from Islamabad to ${x.city}`, areas: ["Islamabad", "Rawalpindi", x.city] } });
 });
+
+
+// ---------------------------------------------------------------- TEAM page (owners, engineers, drivers: edited in the owner app)
+add({ path: "/team", kind: "team", slug: "team", title: "Our Team: Owners, Engineers and Drivers", h1: "Meet the SAAD CAR RENTAL SERVICES Team",
+  description: "Meet the owners, engineers and professional drivers of SAAD CAR RENTAL SERVICES in Islamabad: the people behind your trip.",
+  priority: 0.6, changefreq: "monthly", updated: B.contentUpdated, faqs: [], people: TEAM_SEED.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+  breadcrumbs: [home, { name: "Our team", path: "/team" }], og: { a: "OUR TEAM", b: "Owners · Engineers · Drivers", vehicle: "prado" } });
 
 // ---------------------------------------------------------------- search guide + legal pages
 add({ path: GUIDE.path, kind: "guide", title: GUIDE.title, h1: GUIDE.h1, description: GUIDE.description, priority: 0.8, changefreq: "weekly", faqs: GUIDE.faqs,

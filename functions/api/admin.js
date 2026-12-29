@@ -9,6 +9,7 @@ import { hasSb } from "../_lib/sb.js";
 import * as SB from "../_lib/sbstats.js";
 import * as SBL from "../_lib/sbleads.js";
 import { loadDoc, saveDoc, importOrders, clean as cleanDeal, withCalc, sheetCfg, setSheetCfg, sheetPush, sheetRow } from "../_lib/deals.js";
+import { loadTeam, saveTeam, clean as cleanMember } from "../_lib/team.js";
 import { listPosts, getPost, savePost, deletePost, pingIndexNow, SITE } from "../_lib/posts.js";
 const enc = new TextEncoder();
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -144,6 +145,25 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (b.action === "deals_sheet_resync") {
     const doc = await loadDoc(kv); const result = await sheetPush(env, kv, "replace", { rows: [...doc.deals].reverse().map(sheetRow) });
     return json({ result, count: doc.deals.length });
+  }
+  // ---- Team (website /team page): load, save one member, delete, move up/down ----
+  if (b.action === "team_load") { const d = await loadTeam(kv); return json({ members: d ? d.members : null }); }
+  if (b.action === "team_save") {
+    let d = await loadTeam(kv);
+    if (!d) d = { v: 1, members: (Array.isArray(b.seed) ? b.seed : []).slice(0, 60).map((m, i) => ({ ...cleanMember(m), order: i * 10 })).filter((m) => m.name && m.id) };   // first save: start from the built-in list
+    const raw = b.member || {}, i = d.members.findIndex((x) => x.id === raw.id);
+    let m;
+    if (i >= 0) { m = cleanMember(raw, d.members[i]); d.members[i] = m; }
+    else { const id = (s(raw.name, 40).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member") + "-" + Math.random().toString(36).slice(2, 5); m = cleanMember({ ...raw, id }, { order: (d.members.reduce((x, y) => Math.max(x, y.order), 0) || 0) + 10 }); m.id = id; d.members.push(m); }
+    if (!m.name) return json({ error: "need_name" }, 400);
+    if (d.members.length > 80) return json({ error: "too_many" }, 400);
+    await saveTeam(kv, d); return json({ members: d.members });
+  }
+  if (b.action === "team_delete") { const d = (await loadTeam(kv)) || { v: 1, members: [] }; d.members = d.members.filter((x) => x.id !== b.id); await saveTeam(kv, d); return json({ members: d.members }); }
+  if (b.action === "team_move") {
+    const d = await loadTeam(kv); if (!d) return json({ error: "nothing_saved" }, 400);
+    const a = d.members.findIndex((x) => x.id === b.id), j = a + (b.dir === "up" ? -1 : 1); if (a < 0 || j < 0 || j >= d.members.length) return json({ members: d.members });
+    const t = d.members[a].order; d.members[a].order = d.members[j].order; d.members[j].order = t; await saveTeam(kv, d); return json({ members: d.members });
   }
   if (b.action === "reviews_get") {                                  // Google review numbers shown on the website (manual backup + live status)
     const get = async (k) => { try { return JSON.parse((await kv.get(k)) || "null"); } catch { return null; } }, g = await get("reviews:g");

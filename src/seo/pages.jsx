@@ -25,6 +25,9 @@ import { factRows, ratesOf, seatsOf, similarCars, rs } from "./data/vehicleFacts
 import { GUIDES, GUIDES_HUB, guide, TERMS_ROWS } from "./data/articles";
 import { LANDINGS, PACKAGES_HUB, landing, GROUPS } from "./data/landing";
 import { DROP_REGIONS, DROP_PAGES, dropPage, dropSlug } from "./data/drops";
+import { TEAM_GROUPS } from "./data/team";
+import { useTeam } from "../teamSync";
+import TeamCard from "../components/TeamCard";
 import { OfferBox } from "./blocks";
 import { OFFER } from "../offer";
 import { TourHubPage, TourSpotPage } from "./tourPages";
@@ -652,6 +655,18 @@ export function DropPage({ slug }) {
   </>);
 }
 
+
+// ------------------------------------------------------------------ TEAM (/team): owners, engineers, drivers. The list comes from the owner app (Team tab); the built-in list shows until it is saved.
+export function TeamPage() {
+  const p = pageByPath("/team"); const members = useTeam();
+  return (<>
+    <Hero eyebrow="Our team" h1="Meet the SAAD CAR RENTAL SERVICES Team" lead="Behind every trip are real people: the owners who run the business, the engineers who look after our website and owner app, and the professional drivers who take you there." crumbs={p.breadcrumbs}><Updated /></Hero>
+    {TEAM_GROUPS.map(([g, title, text], i) => { const list = members.filter((m) => m.group === g); if (!list.length && g !== "driver") return null; return (<Sec key={g} id={g} title={title} tone={i % 2 === 0 ? "grey" : undefined}><p>{text}</p>{list.length ? <div className="tm-grid">{list.map((m) => <TeamCard key={m.id} m={m} compact={g === "driver"} />)}</div> : <p className="tm-note">Driver profiles are added here as our drivers join. Every booking is served by an experienced professional driver. Call or WhatsApp us to book.</p>}</Sec>); })}
+    <Sec id="join" title="Work with us"><p>Every vehicle in our fleet comes with a professional driver. To book a car, a drop or a tour, <Link to="/book">open the booking form</Link>, or read <Link to="/about">about us</Link> and <Link to="/contact">contact the office</Link>.</p></Sec>
+    <Cta ctx="Team" title="Book with a driver you can trust" text="Call, WhatsApp or send the booking form. We reply with a written quote before you travel." />
+  </>);
+}
+
 // ------------------------------------------------------------------ router glue
 function SeoBody({ page }) {
   const k = page.kind;
@@ -664,6 +679,7 @@ function SeoBody({ page }) {
   if (k === "faq") return <FaqPage />;
   if (k === "hub") return <HubPage slug={page.slug} />;
   if (k === "audience") return <AudiencePage slug={page.slug} />;
+  if (k === "team") return <TeamPage />;
   if (k === "drop") return page.slug === "hub" ? <DropHubPage /> : <DropPage slug={page.slug} />;
   if (k === "landing") return page.slug === "packages" ? <PackagesPage /> : <LandingPage slug={page.slug} />;
   if (k === "legal") return <LegalPage slug={page.slug} />;

@@ -1,4 +1,5 @@
 import Deals from "./AdminDeals";
+import Team from "./AdminTeam";
 import { BUSINESS } from "../business.config";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { baseFleet, applyOverrides } from "../data/fleet";
@@ -48,6 +49,7 @@ async function shrink(file) { // phone photo -> max 1000px webp (keeps transpare
 
 /* ---------- icons ---------- */
 const I = (d) => function Icon() { return <svg viewBox="0 0 24 24" aria-hidden="true" className="ad-i" dangerouslySetInnerHTML={{ __html: d }} />; };
+const ITeam = I('<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 14c3 0 5.5 1.7 5.5 4.5"/>');
 const IBook = I('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 4v13M11 8h5M11 12h5"/>');
 const ICar = I('<path d="M5 16h14M6.5 16l1.4-5.2A2 2 0 0 1 9.8 9.3h4.4a2 2 0 0 1 1.9 1.5L17.5 16"/><rect x="3.5" y="16" width="17" height="3.5" rx="1.4"/><circle cx="7.5" cy="17.8" r=".6"/><circle cx="16.5" cy="17.8" r=".6"/>');
 const IChart = I('<path d="M4.5 19.5h15M7 16v-4.5M12 16V7M17 16v-7"/><path d="m6 8.5 4-3 3.5 2.2L18 4.5"/>');
@@ -206,7 +208,7 @@ function useOrders(tok, out, tab) {
   const refresh = async () => {
     try {
       const list = (await api("orders", {}, tok)).orders || [], unseen = list.filter((o) => !o.seen);
-      if (known.current === null) { known.current = new Set(list.map((o) => o.id)); setFresh(new Set(unseen.map((o) => o.id))); if (unseen.length && tabRef.current !== "orders") { setBanner(`🔔 ${unseen.length} naya booking order`); ring(2); } }
+      if (known.current === null) { known.current = new Set(list.map((o) => o.id)); setFresh(new Set(unseen.map((o) => o.id))); if (unseen.length && tabRef.current !== "deals") { setBanner(`🔔 ${unseen.length} naya booking order`); ring(2); } }
       else { const add = list.filter((o) => !known.current.has(o.id)); add.forEach((o) => known.current.add(o.id)); if (add.length) { setFresh((f) => new Set([...f, ...add.map((o) => o.id)])); setBanner(`🔔 ${add.length} naya booking order`); ring(3); } }
       setOrders(list); setErr("");
     } catch (e) {
@@ -223,9 +225,9 @@ function useOrders(tok, out, tab) {
     document.addEventListener("visibilitychange", vis); navigator.serviceWorker?.addEventListener("message", msg);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); navigator.serviceWorker?.removeEventListener("message", msg); stopRing(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (tab === "orders") { stopRing(); setBanner(""); } }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tab === "deals") { stopRing(); setBanner(""); } }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // viewing the Orders tab marks them as seen (count goes down)
-    if (tab !== "orders" || !orders) return; const ids = orders.filter((o) => !o.seen).map((o) => o.id); if (!ids.length) return;
+    if (tab !== "deals" || !orders) return; const ids = orders.filter((o) => !o.seen).map((o) => o.id); if (!ids.length) return;
     const t = setTimeout(async () => { try { await api("order_seen", { ids }, tok); setOrders((os) => os && os.map((o) => (ids.includes(o.id) ? { ...o, seen: 1 } : o))); } catch { /* retry on next refresh */ } }, 1500);
     return () => clearTimeout(t);
   }, [tab, orders]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -260,28 +262,6 @@ function PushCard({ tok, ring, pwa }) {
   if (on && perm === "granted") return <p className="ad-note ad-ok">✅ Phone notification on hai. <button type="button" className="ad-link" onClick={() => ring(1)}>🔊 Tone test</button></p>;
   return (<div className="ad-card ad-install"><b>🔔 Order notification on karein</b><p className="ad-note">Naya booking order aate hi phone par alert aur tone aayegi, chahe app band ho.</p>
     <button type="button" className="ad-btn" onClick={enable}><IBell />Notifications on karein</button>{msg && <p className="ad-note">{msg}</p>}</div>);
-}
-
-function Orders({ tok, st, pwa }) {
-  const { orders, fresh, blocked, ring, del, err, refresh } = st, [view, setView] = useState(""), [busy, setBusy] = useState("");
-  const src = (id) => `/api/admin?img=${id}&t=${encodeURIComponent(tok)}`;
-  if (!orders) return <div className="ad-load" style={{ minHeight: "40svh" }}>{err ? <><p>Orders load nahi hue.</p><p className="ad-note">{err}</p><button type="button" className="ad-btn" onClick={refresh}>Dobara try karein</button></> : <><span className="ad-spin" /><p>Orders load ho rahe hain…</p></>}</div>;
-  return (<>
-    <PushCard tok={tok} ring={ring} pwa={pwa} />
-    {blocked && <button type="button" className="ad-btn ad-btn--ghost ad-btn--lg" onClick={() => ring(2)}>🔊 Tone ke liye yahan tap karein</button>}
-    {!orders.length && <section className="ad-card ad-empty"><IBell /><b>Abhi koi order nahi</b><span>Website se booking aate hi yahan receipt ke saath nazar aayegi.</span></section>}
-    {orders.map((o) => (<article className={`ad-card ad-ord${fresh.has(o.id) ? " is-new" : ""}`} key={o.id}>
-      <header><div><b>{o.car || "Booking"}</b><small>#{o.ref} · {ago(o.ts)}</small></div>{fresh.has(o.id) && <em>NEW</em>}</header>
-      <button type="button" className="ad-rcpt" onClick={() => setView(o.id)} aria-label="Receipt bari karein"><img src={src(o.id)} alt={`Receipt ${o.ref}`} loading="lazy" /></button>
-      <dl>{[["👤 Naam", o.name], ["📞 Phone", o.phone], ["🧭 Service", o.svc === "out" ? "Out of Station" : o.svc === "drop" ? "Drop (one way)" : o.svc === "local" ? "Local (Islamabad)" : ""], ["💬 WhatsApp", o.whatsapp], ["✉️ Email", o.email], ["📍 Pickup", o.pickup], ["🏁 Drop-off", o.drop], ["📅 Date", fmtDate(o.date)], ["⏰ Time", fmtTime(o.time)], ["👥 Passengers", o.pax], ["📝 Notes", o.extra]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <div className="ad-acts">
-        <a className="ad-btn ad-btn--ghost" href={`tel:${String(o.phone).replace(/[^\d+]/g, "")}`}><IPhone />Call</a>
-        <a className="ad-btn ad-btn--ghost" href={`https://api.whatsapp.com/send?phone=${waNum(o.phone)}`} target="_blank" rel="noopener noreferrer"><IChat />WhatsApp</a>
-        <a className="ad-btn ad-btn--ghost" href={src(o.id)} download={`${o.ref}.png`}><IDown />Receipt</a>
-        <button type="button" className="ad-btn ad-btn--del" disabled={busy === o.id} onClick={async () => { if (!confirm("Yeh order delete karein? Receipt bhi hat jayegi.")) return; setBusy(o.id); try { await del(o.id); } catch { alert("Delete nahi hua. Internet check karein."); } setBusy(""); }}><ITrash />Delete</button>
-      </div></article>))}
-    {view && <div className="ad-lb" onClick={() => setView("")} role="dialog" aria-label="Receipt"><button type="button" aria-label="Band karein">×</button><img src={src(view)} alt="Receipt" /></div>}
-  </>);
 }
 
 /* ---------- Clients: everything visitors typed into the website forms, also when they never pressed Send ---------- */
@@ -383,7 +363,7 @@ function OfferCard({ tok }) {
 
 function Panel({ tok, out, pwa }) {
   const { theme } = useContext(ThemeCtx), logo = theme === "dark" ? LOGO_DARK : LOGO;
-  const [ov, setOv] = useState(null), [dirty, setDirty] = useState(false), [msg, setMsg] = useState(""), [loadErr, setLoadErr] = useState(""), [busy, setBusy] = useState(false), [tab, setTab] = useState(() => { const t = new URLSearchParams(location.search).get("tab"); return t === "fleet" || t === "orders" || t === "leads" || t === "posts" ? t : "home"; }), [q, setQ] = useState(""), [formKey, setFormKey] = useState(0); const [leadN, setLeadN] = useState(0);
+  const [ov, setOv] = useState(null), [dirty, setDirty] = useState(false), [msg, setMsg] = useState(""), [loadErr, setLoadErr] = useState(""), [busy, setBusy] = useState(false), [tab, setTab] = useState(() => { let t = new URLSearchParams(location.search).get("tab"); if (t === "orders") t = "deals"; return t === "fleet" || t === "deals" || t === "team" || t === "leads" || t === "posts" ? t : "home"; }), [q, setQ] = useState(""), [formKey, setFormKey] = useState(0); const [leadN, setLeadN] = useState(0);
   const norm = (d) => ({ vehicles: {}, added: [], cats: [], ...(d || {}) });
   const load = () => { setLoadErr(""); api("load", {}, tok).then((r) => setOv(norm(r.data))).catch((e) => (e.status === 401 ? out() : setLoadErr(MSG[e.message] || "Data load nahi hua. Internet check karein."))); };
   const st = useOrders(tok, out, tab);
@@ -393,7 +373,7 @@ function Panel({ tok, out, pwa }) {
   const refreshLeadN = useCallback(() => { if (tabRef.current === "leads") return; api("lead_count", {}, tok).then((r) => setLeadN(r.unseen || 0)).catch(() => {}); }, [tok]);   // red badge on the Clients tab
   useEffect(() => { refreshLeadN(); const t = setInterval(() => document.visibilityState === "visible" && refreshLeadN(), 30000); return () => clearInterval(t); }, [refreshLeadN]);
   useEffect(() => {
-    const m = (e) => { const t = e.data?.type; if (t === "open-orders") setTab("orders"); else if (t === "open-tab" && ["orders", "leads", "fleet", "home", "posts"].includes(e.data.tab)) setTab(e.data.tab); else if (t === "new-lead") refreshLeadN(); };
+    const m = (e) => { const t = e.data?.type; if (t === "open-orders") setTab("deals"); else if (t === "open-tab" && ["deals", "leads", "fleet", "home", "posts", "team"].includes(e.data.tab)) setTab(e.data.tab); else if (t === "new-lead") refreshLeadN(); };
     navigator.serviceWorker?.addEventListener("message", m); return () => navigator.serviceWorker?.removeEventListener("message", m);
   }, [refreshLeadN]);
   const onLeadsSeen = useCallback(() => setLeadN(0), []);
@@ -413,14 +393,14 @@ function Panel({ tok, out, pwa }) {
   };
   if (!ov) return (<div className="ad-load">{loadErr ? <><p>{loadErr}</p><button type="button" className="ad-btn" onClick={load}>Dobara try karein</button></> : <><span className="ad-spin" /><p>Load ho raha hai…</p></>}</div>);
   const match = (c, v) => !q.trim() || `${v.name} ${v.trim || ""} ${v.color || ""} ${c.title}`.toLowerCase().includes(q.trim().toLowerCase());
-  const tabs = [["home", "Dashboard", IChart], ["activity", "Activity", IPulse], ["orders", "Orders", IBell], ["deals", "Deals", IBook], ["leads", "Clients", IPeople], ["fleet", "Gaariyan", ICar], ["add", "Add", IPlus], ["posts", "Posts", IPost], ["reviews", "Reviews", IStar], ["offers", "Offers", IPlus], ["me", "Account", IUser]];
+  const tabs = [["home", "Dashboard", IChart], ["activity", "Activity", IPulse], ["deals", "Deals", IBook], ["team", "Team", ITeam], ["leads", "Clients", IPeople], ["fleet", "Gaariyan", ICar], ["add", "Add", IPlus], ["posts", "Posts", IPost], ["reviews", "Reviews", IStar], ["offers", "Offers", IPlus], ["me", "Account", IUser]];
   return (<>
     <header className="ad-top"><img src={logo} alt="SAAD CAR" width="900" height="284" /><div className="ad-top__r"><ThemeToggle /><span className="ad-pill">Admin</span></div></header>
     <main className="ad-main">
-      {st.banner && tab !== "orders" && <button type="button" className="ad-alert" onClick={() => { st.setBanner(""); setTab("orders"); }}>{st.banner} <b>Dekhein</b></button>}
+      {st.banner && tab !== "deals" && <button type="button" className="ad-alert" onClick={() => { st.setBanner(""); setTab("deals"); }}>{st.banner} <b>Dekhein</b></button>}
       {tab === "home" && <Insights api={insApi} out={out} onOpenActivity={() => setTab("activity")} />}
       {tab === "activity" && <ActivityPage api={insApi} />}
-      {tab === "orders" && <Orders tok={tok} st={st} pwa={pwa} />}
+      {tab === "team" && <Team tok={tok} api={api} />}
       {tab === "leads" && <Leads tok={tok} out={out} onSeen={onLeadsSeen} />}
       {tab === "fleet" && <>
         <div className="ad-stats">{[["Total", stats.total], ["Live", stats.live], ["Hidden", stats.hidden], ["Price set", stats.priced]].map(([t, n]) => <div key={t}><b>{n}</b><span>{t}</span></div>)}</div>
@@ -444,9 +424,9 @@ function Panel({ tok, out, pwa }) {
         <p className="ad-ver">Version: {new Date(Number(__BUILD_ID__)).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}<br />Naya update aane par app khud update ho jati hai.</p>
       </>}
     </main>
-    {(dirty || busy) && tab !== "orders" && tab !== "home" && tab !== "leads" && tab !== "posts" && tab !== "reviews" && tab !== "offers" && tab !== "deals" && <div className="ad-save" role="status"><span>Badlaav save nahi hue</span><button type="button" className="ad-btn ad-btn--light" disabled={busy} onClick={save}>{busy ? "Save ho raha hai…" : "Save karein"}</button></div>}
+    {(dirty || busy) && tab !== "team" && tab !== "home" && tab !== "leads" && tab !== "posts" && tab !== "reviews" && tab !== "offers" && tab !== "deals" && <div className="ad-save" role="status"><span>Badlaav save nahi hue</span><button type="button" className="ad-btn ad-btn--light" disabled={busy} onClick={save}>{busy ? "Save ho raha hai…" : "Save karein"}</button></div>}
     {msg && <div className="ad-toast" role="status">{msg}</div>}
-    <nav className="ad-tabs" aria-label="Admin">{tabs.map(([k, t, Ic]) => <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}><span className="ad-ic"><Ic />{k === "orders" && st.unread > 0 && <i className="ad-count">{st.unread > 99 ? "99+" : st.unread}</i>}{k === "leads" && leadN > 0 && tab !== "leads" && <i className="ad-count">{leadN > 99 ? "99+" : leadN}</i>}</span>{t}</button>)}</nav>
+    <nav className="ad-tabs" aria-label="Admin">{tabs.map(([k, t, Ic]) => <button key={k} type="button" className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}><span className="ad-ic"><Ic />{k === "deals" && st.unread > 0 && <i className="ad-count">{st.unread > 99 ? "99+" : st.unread}</i>}{k === "leads" && leadN > 0 && tab !== "leads" && <i className="ad-count">{leadN > 99 ? "99+" : leadN}</i>}</span>{t}</button>)}</nav>
   </>);
 }
 
